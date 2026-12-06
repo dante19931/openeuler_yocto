@@ -1,0 +1,6 @@
+# Copy to conf/sources.local.conf and set absolute paths to your local source trees.
+: "${SERVER_LINUX_SOURCE:=/path/to/openeuler/kernel}"
+: "${SERVER_ECALL_SOURCE:=/path/to/ecall}"
+: "${SERVER_K3_OPENSBI_SOURCE:=/path/to/k3-sdk/bsp-src/opensbi}"
+: "${SERVER_K3_UBOOT_SOURCE:=/path/to/k3-sdk/bsp-src/uboot-2022.10}"
+: "${SERVER_K3_ESOS_SOURCE:=/path/to/k3-sdk/output/k3/build/esos}"

@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+project=$(cd "$(dirname "$0")/.." && pwd -P)
+target=${1:-bundle}
+product=${2:-k3-pico}
+profile=${3:-user}
+rt=()
+if [[ ${4:-} = --rt && $# = 4 ]]; then
+    rt=(--rt)
+elif (( $# > 3 )); then
+    printf 'Usage: bash %s [target] [product] [profile] [--rt]\n' "$0" >&2
+    exit 2
+fi
+
+if [[ ! $product =~ ^[a-z0-9][a-z0-9-]*$ || ! -f $project/conf/products/$product.conf ]]; then
+    printf 'Unknown product: %s\n' "$product" >&2
+    exit 2
+fi
+case "$profile" in
+    user|debug|kasan) ;;
+    *) printf 'Unknown profile: %s\n' "$profile" >&2; exit 2 ;;
+esac
+case "$target" in
+    bundle) target=virtual/server-bundle ;;
+    virtual/server-bundle|linux-openeuler|firmware|components|ecall|parse|openeuler-server-rootfs) ;;
+    *) printf 'Unknown build target: %s\n' "$target" >&2; exit 2 ;;
+esac
+if [[ $target = ecall && $profile = user ]]; then
+    printf 'Use debug or kasan for the ecall RPM.\n' >&2
+    exit 2
+fi
+
+mkdir -p "$project/work"
+job_dir=$(mktemp -d "$project/work/ci-build.XXXXXX")
+source_config=$job_dir/sources.ci.conf
+touch "$source_config"
+declare -A checkouts=()
+
+configure_source() {
+    local prefix=$1 variable=$2 marker=$3
+    local url_var=${prefix}_GIT_URL commit_var=${prefix}_GIT_COMMIT subdir_var=${prefix}_SOURCE_SUBDIR
+    local directory=${!variable:-} url commit key checkout
+
+    if [[ -z $directory ]]; then
+        url=${!url_var:-}
+        commit=${!commit_var:-}
+        if [[ -z $url || ! $commit =~ ^[0-9a-f]{40}$ ]]; then
+            printf 'Set %s, or set %s and a full Git commit in %s.\n' "$variable" "$url_var" "$commit_var" >&2
+            return 2
+        fi
+
+        key="$commit $url"
+        checkout=${checkouts[$key]:-}
+        if [[ -z $checkout ]]; then
+            checkout=$job_dir/${prefix,,}
+            git clone --no-checkout -- "$url" "$checkout"
+            git -C "$checkout" checkout --detach "$commit"
+            [[ $(git -C "$checkout" rev-parse HEAD) = "$commit" ]]
+            checkouts[$key]=$checkout
+        fi
+        if ! directory=$(realpath -e -- "$checkout/${!subdir_var:-.}") || [[ $directory/ != "$checkout/"* ]]; then
+            printf '%s must select a directory within the checkout.\n' "$subdir_var" >&2
+            return 2
+        fi
+    fi
+
+    if [[ $directory != /* || ! -f $directory/$marker ]]; then
+        printf '%s must resolve to an absolute directory containing %s: %s\n' "$variable" "$marker" "$directory" >&2
+        return 2
+    fi
+    printf '%s=%q\n' "$variable" "$directory" >> "$source_config"
+}
+
+case "$target" in
+    linux-openeuler|virtual/server-bundle)
+        configure_source LINUX SERVER_LINUX_SOURCE Makefile
+        ;;
+    ecall)
+        configure_source ECALL SERVER_ECALL_SOURCE ecall.c
+        ;;
+esac
+case "$target" in
+    firmware|components|virtual/server-bundle)
+        if [[ $product = k3-* ]]; then
+            configure_source K3_OPENSBI SERVER_K3_OPENSBI_SOURCE Makefile
+            configure_source K3_UBOOT SERVER_K3_UBOOT_SOURCE Makefile
+            configure_source K3_ESOS SERVER_K3_ESOS_SOURCE build_top.sh
+        fi
+        ;;
+esac
+
+SERVER_SOURCES_CONFIG="$source_config" \
+    "$project/build.sh" --product "$product" --profile "$profile" --target "$target" "${rt[@]}"

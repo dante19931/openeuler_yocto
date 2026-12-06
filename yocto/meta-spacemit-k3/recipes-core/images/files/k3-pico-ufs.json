@@ -1,0 +1,9 @@
+{
+  "layout": "pico-ufs-v1",
+  "sector_size": 4096,
+  "boot_part": 2,
+  "root_part": 3,
+  "boot_mib": 1024,
+  "dtb": "k3-pico-itx.dtb",
+  "transfer": "U-Boot SCSI"
+}

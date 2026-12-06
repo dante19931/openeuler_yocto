@@ -1,0 +1,9 @@
+{
+  "layout": "com260-ufs-vendor-v1",
+  "sector_size": 4096,
+  "boot_part": 7,
+  "root_part": 8,
+  "boot_mib": 256,
+  "dtb": "k3_com260.dtb",
+  "transfer": "fastboot"
+}

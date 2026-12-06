@@ -1,0 +1,9 @@
+work/
+logs/
+out/
+/conf/sources.local.conf
+/conf/ci-sources.env
+/resources/
+/offline/*.part*
+/offline/*.tmp*
+/offline/.pack.*/

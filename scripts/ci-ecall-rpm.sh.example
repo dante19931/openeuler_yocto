@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+set -euo pipefail
+exec bash "$(dirname "$0")/ci-build.sh.example" ecall "${2:-k3-pico}" "${1:-debug}"

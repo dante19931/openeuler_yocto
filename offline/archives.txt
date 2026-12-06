@@ -1,0 +1,8 @@
+poky
+downloads
+sstate
+toolchains
+host
+spacemit-host
+firmware
+rootfs
