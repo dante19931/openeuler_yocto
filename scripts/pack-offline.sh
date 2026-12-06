@@ -20,7 +20,7 @@ trap 'rm -rf "$staging"' EXIT
 for name in "${names[@]}"; do
     tar --sparse -cf - -C "$project/resources" "$name" |
         zstd -T2 -6 -c |
-        split -b 1900M -d -a 4 - "$staging/$name.tar.zst.part"
+        split -b 64M -d -a 4 - "$staging/$name.tar.zst.part"
     cat "$staging/$name.tar.zst.part"* | zstd -dc | tar -tf - >/dev/null
     printf 'Packed and verified %s\n' "$name"
 done
