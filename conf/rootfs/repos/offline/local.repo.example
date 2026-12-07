@@ -1,0 +1,6 @@
+[server-local]
+name=Local openEuler riscv64 RPM repository
+baseurl=file:///absolute/path/to/rpm-repo/riscv64/
+enabled=1
+gpgcheck=1
+gpgkey=file:///absolute/path/to/keys/RPM-GPG-KEY-openEuler

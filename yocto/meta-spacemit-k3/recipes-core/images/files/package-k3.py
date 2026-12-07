@@ -140,7 +140,9 @@ def checksums(output):
 
 
 def main():
-    _, machine, profile, deployed, destination = sys.argv
+    _, machine, profile, deployed, destination, rootfs_mode = sys.argv
+    if rootfs_mode not in {"prebuilt", "offline", "online"}:
+        raise RuntimeError(f"Unexpected rootfs mode: {rootfs_mode}")
     deployed = Path(deployed)
     output = Path(destination)
     layout_path = Path(__file__).with_name(f"{machine}-ufs.json")
@@ -163,7 +165,8 @@ def main():
         "profile": profile,
         "kernelrelease": release,
         "layout": layout,
-        "rootfs": "dnf-installroot" if rpm_list.is_file() else "existing-image",
+        "rootfs": "existing-image" if rootfs_mode == "prebuilt" else "dnf-installroot",
+        "rootfs_mode": rootfs_mode,
     }, indent=2) + "\n")
     checksums(output)
 

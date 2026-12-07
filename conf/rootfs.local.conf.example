@@ -1,0 +1,14 @@
+# Copy to conf/rootfs.local.conf. Environment variables can override these defaults.
+# Modes: prebuilt, offline, online.
+: "${SERVER_ROOTFS_MODE:=offline}"
+: "${SERVER_ROOTFS_REPOS_DIR:=/absolute/path/to/rpm-repository-configs}"
+: "${SERVER_ROOTFS_PACKAGES:=$project/conf/rootfs/package.txt}"
+: "${SERVER_ROOTFS_RELEASEVER:=24.03}"
+: "${SERVER_ROOTFS_SIZE_MIB:=5120}"
+# Use native Yocto tools, or explicitly select installed host dnf/rpm tools.
+: "${SERVER_ROOTFS_TOOLS:=native}"
+# sudo uses non-interactive sudo for the installroot operation.
+# direct requires an already privileged or appropriately mapped namespace.
+: "${SERVER_ROOTFS_RUNNER:=sudo}"
+# Set to 1 only when initially populating missing Yocto tool sources online.
+: "${SERVER_ALLOW_TOOL_DOWNLOADS:=0}"

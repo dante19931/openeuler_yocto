@@ -1,0 +1,27 @@
+[openEuler-OS]
+name=openEuler SP4 riscv64 RVA23 OS
+baseurl=https://repo.openeuler.org/openEuler-24.03-LTS-SP4/OS/riscv64/rva23/riscv64/
+enabled=1
+gpgcheck=1
+gpgkey=https://repo.openeuler.org/openEuler-24.03-LTS-SP4/OS/riscv64/rva23/riscv64/RPM-GPG-KEY-openEuler
+
+[openEuler-everything]
+name=openEuler SP4 riscv64 RVA23 everything
+baseurl=https://repo.openeuler.org/openEuler-24.03-LTS-SP4/everything/riscv64/rva23/riscv64/
+enabled=1
+gpgcheck=1
+gpgkey=https://repo.openeuler.org/openEuler-24.03-LTS-SP4/OS/riscv64/rva23/riscv64/RPM-GPG-KEY-openEuler
+
+[openEuler-update]
+name=openEuler SP4 riscv64 RVA23 update
+baseurl=https://repo.openeuler.org/openEuler-24.03-LTS-SP4/update/riscv64/rva23/riscv64/
+enabled=1
+gpgcheck=1
+gpgkey=https://repo.openeuler.org/openEuler-24.03-LTS-SP4/OS/riscv64/rva23/riscv64/RPM-GPG-KEY-openEuler
+
+[openEuler-EPOL]
+name=openEuler SP4 riscv64 RVA23 EPOL
+baseurl=https://repo.openeuler.org/openEuler-24.03-LTS-SP4/EPOL/main/riscv64/rva23/riscv64/
+enabled=1
+gpgcheck=1
+gpgkey=https://repo.openeuler.org/openEuler-24.03-LTS-SP4/OS/riscv64/rva23/riscv64/RPM-GPG-KEY-openEuler

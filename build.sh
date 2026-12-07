@@ -8,12 +8,14 @@ machine=
 profile=user
 rt=0
 task=virtual/server-bundle
+rootfs_mode_arg=
 while (($#)); do
     case "$1" in
         --product) machine=$2; shift ;;
         --profile) profile=$2; shift ;;
         --rt) rt=1 ;;
         --target) task=$2; shift ;;
+        --rootfs-mode) rootfs_mode_arg=$2; shift ;;
         *) printf 'Unknown argument: %s\n' "$1" >&2; exit 2 ;;
     esac
     shift
@@ -40,6 +42,28 @@ if [[ -n ${SERVER_SOURCES_CONFIG:-} || -e $source_config ]]; then
     source_config=$(realpath -e -- "$source_config")
     source "$source_config"
 fi
+rootfs_local_config=${SERVER_ROOTFS_SETTINGS:-$project/conf/rootfs.local.conf}
+if [[ -n ${SERVER_ROOTFS_SETTINGS:-} || -e $rootfs_local_config ]]; then
+    [[ -r $rootfs_local_config ]] || { printf 'Cannot read %s\n' "$rootfs_local_config" >&2; exit 2; }
+    source "$rootfs_local_config"
+fi
+rootfs_mode=${rootfs_mode_arg:-${SERVER_ROOTFS_MODE:-prebuilt}}
+case "$rootfs_mode" in
+    prebuilt|online|offline) ;;
+    *) printf 'Unknown rootfs mode: %s\n' "$rootfs_mode" >&2; exit 2 ;;
+esac
+rootfs_tools=${SERVER_ROOTFS_TOOLS:-native}
+case "$rootfs_tools" in
+    native|host) ;;
+    *) printf 'Unknown rootfs tool provider: %s\n' "$rootfs_tools" >&2; exit 2 ;;
+esac
+rootfs_runner=${SERVER_ROOTFS_RUNNER:-sudo}
+case "$rootfs_runner" in
+    sudo|direct) ;;
+    *) printf 'Unknown rootfs runner: %s\n' "$rootfs_runner" >&2; exit 2 ;;
+esac
+allow_tool_downloads=${SERVER_ALLOW_TOOL_DOWNLOADS:-0}
+[[ $allow_tool_downloads =~ ^[01]$ ]] || { printf 'SERVER_ALLOW_TOOL_DOWNLOADS must be 0 or 1\n' >&2; exit 2; }
 
 require_local_source() {
     local name=$1 directory=$2 entry=$3
@@ -98,10 +122,35 @@ export PATH="$work/host/usr/bin:$resources/host/usr/bin:$PATH" LANG=en_US.UTF-8 
 rootfs_dir=$resources/rootfs/$rootfs_arch/$profile
 rootfs_base=${SERVER_ROOTFS_BASE:-$rootfs_dir/base.ext4}
 rootfs_rpms=${SERVER_ROOTFS_RPMS:-$rootfs_dir/rpms.txt}
+rootfs_config=
+build_ecall=0
 if [[ $task = openeuler-server-rootfs || $task = components || $task = virtual/server-bundle ]]; then
-    if [[ ! -r $rootfs_base || ! -r $rootfs_rpms ]]; then
-        printf 'Missing offline rootfs or RPM manifest for %s: %s\n' "$profile" "$rootfs_dir" >&2
-        exit 2
+    if [[ $rootfs_mode = prebuilt ]]; then
+        if [[ ! -r $rootfs_base || ! -r $rootfs_rpms ]]; then
+            printf 'Missing offline rootfs or RPM manifest for %s: %s\n' "$profile" "$rootfs_dir" >&2
+            exit 2
+        fi
+    else
+        repos_dir=${SERVER_ROOTFS_REPOS_DIR:-$project/conf/rootfs/repos/$rootfs_mode}
+        package_args=(--packages "${SERVER_ROOTFS_PACKAGES:-$project/conf/rootfs/package.txt}")
+        product_list=$project/conf/rootfs/products/$machine.txt
+        [[ ! -f $product_list ]] || package_args+=(--packages "$product_list")
+        if [[ $profile = kasan ]]; then
+            package_args+=(--packages "$project/conf/rootfs/profiles/debug.txt")
+        fi
+        package_args+=(--packages "$project/conf/rootfs/profiles/$profile.txt")
+        rootfs_config=$build_dir/conf/rootfs-inputs.json
+        mkdir -p "$build_dir/conf"
+        python3 "$project/scripts/rootfs-config.py" --mode "$rootfs_mode" --repos "$repos_dir" \
+            "${package_args[@]}" --profile "$profile" --arch "$rootfs_arch" \
+            --releasever "${SERVER_ROOTFS_RELEASEVER:-24.03}" \
+            --size-mib "${SERVER_ROOTFS_SIZE_MIB:-5120}" --output "$rootfs_config"
+        if [[ $profile != user && -n ${SERVER_ECALL_SOURCE:-} ]] &&
+            python3 -c 'import json,sys; sys.exit("ecall" not in json.load(open(sys.argv[1]))["packages"])' "$rootfs_config"; then
+            ecall_source=$(require_local_source SERVER_ECALL_SOURCE "$SERVER_ECALL_SOURCE" ecall.c)
+            build_ecall=1
+            "${linux_cross}gcc" -dumpmachine >/dev/null
+        fi
     fi
 fi
 rootfs_base=$(realpath -m "$rootfs_base")
@@ -119,7 +168,7 @@ DEPLOY_DIR_IMAGE = "$build_dir/deploy/$machine"
 DL_DIR = "$resources/downloads"
 SSTATE_DIR = "$work/sstate"
 SSTATE_MIRRORS = "file://.* file://$resources/sstate/PATH"
-BB_NO_NETWORK = "1"
+BB_NO_NETWORK = "$((1 - allow_tool_downloads))"
 CONNECTIVITY_CHECK_URIS = ""
 BB_NUMBER_THREADS = "2"
 PARALLEL_MAKE = "-j ${SERVER_JOBS:-14}"
@@ -135,6 +184,13 @@ SERVER_HOST_PYTHON = "$(command -v python3)"
 SERVER_HOST_BIN = "$resources/host/usr/bin"
 SERVER_ROOTFS_BASE = "$rootfs_base"
 SERVER_ROOTFS_RPMS = "$rootfs_rpms"
+SERVER_ROOTFS_MODE = "$rootfs_mode"
+SERVER_ROOTFS_CONFIG = "$rootfs_config"
+SERVER_ROOTFS_TOOLS = "$rootfs_tools"
+SERVER_ROOTFS_RUNNER = "$rootfs_runner"
+SERVER_ROOTFS_BUILD_ECALL = "$build_ecall"
+SERVER_ROOTFS_CONSOLE = "${SERVER_ROOTFS_CONSOLE:-ttyS0}"
+SERVER_PROJECT_DIR = "$project"
 HOSTTOOLS += "bc bison cc cpio debugfs depmod dtc e2fsck flex mkfs.ext4 nproc openssl pahole rsync scons tar whoami"
 EOF
 if [[ -n $linux_source ]]; then
@@ -147,8 +203,10 @@ fi
 if [[ $task = parse ]]; then
     exec bitbake -p
 fi
-if [[ $task = ecall ]]; then
+if [[ -n $ecall_source ]]; then
     printf 'EXTERNALSRC:pn-ecall = "%s"\nHOSTTOOLS += "rpmbuild"\n' "$ecall_source" >> conf/local.conf
+fi
+if [[ $task = ecall ]]; then
     bitbake -c deploy ecall
     mkdir -p "$project/out/$machine/$build_profile/rpms"
     cp -a "$build_dir/deploy/$machine/rpms/." "$project/out/$machine/$build_profile/rpms/"

@@ -1,0 +1,4 @@
+# Common packages. Edit packages.txt or replace this file with your own list.
+@include packages.txt
+k3s
+iSulad

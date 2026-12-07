@@ -3,6 +3,7 @@ logs/
 out/
 /conf/sources.local.conf
 /conf/ci-sources.env
+/conf/rootfs.local.conf
 /resources/
 /offline/*.part*
 /offline/*.tmp*
